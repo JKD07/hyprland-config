@@ -5,24 +5,13 @@ Hyprland Lua settings, Kitty/Wofi/Waybar/SwayNC configs, and source for HyprCtrl
 ## Set up on another machine
 
 1. Install Hyprland with [Lua config support](https://wiki.hypr.land/Configuring/Start/), plus the apps you want. Accept the GitHub invitation, then clone or use **Code → Download ZIP** and extract it.
-2. From the downloaded directory, run the commands below. Back up or move any existing destination first. The commands refuse to copy anything if any destination already exists, including symlinks.
+2. From the extracted folder, open a terminal and run:
 
    ```sh
-   (
-     set -e
-     config_home=${XDG_CONFIG_HOME:-$HOME/.config}
-     for app in hypr kitty wofi waybar swaync; do
-       if [ -e "$config_home/$app" ] || [ -L "$config_home/$app" ]; then
-         printf 'Move your existing config aside first: %s\n' "$config_home/$app" >&2
-         exit 1
-       fi
-     done
-     mkdir -p "$config_home"
-     mkdir "$config_home/hypr"
-     cp -R hyprland.lua hyprlock.conf hyprpaper.conf modules scripts apps "$config_home/hypr/"
-     cp -R config/kitty config/wofi config/waybar config/swaync "$config_home/"
-   )
+   bash install.sh
    ```
+
+   The installer replaces the Hyprland, Kitty, Wofi, Waybar, and SwayNC configs, and prints the backup folder containing any previous configs. Running it again makes a new backup. It does not install packages or touch Plasma settings. To undo, move the new config folders aside and move the originals from the printed backup folder back into your config directory.
 
 3. Check `modules/input.lua` (Swedish keyboard), `modules/binds.lua` (Alt is the main modifier), and `modules/monitors.lua` (auto-detects displays). Start a new Hyprland session. Alt+Q opens Kitty, Alt+Space opens Wofi, and Alt+R starts or reloads Waybar.
 
