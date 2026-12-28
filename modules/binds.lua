@@ -6,10 +6,11 @@
 local terminal    = "kitty"
 local fileManager = "dolphin"
 local menu        = "wofi -S drun"
-local ocr = [["$HOME/Projects/CopyShot/region_ocr.py"]]
+local app = [[python3 -B "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/apps/]]
+local ocr = app .. 'CopyShot/region_ocr.py"'
 local waybar      = [["${XDG_CONFIG_HOME:-$HOME/.config}/waybar/scripts/launch.sh"]]
 local controlPanel = [[python3 -B "${XDG_CONFIG_HOME:-$HOME/.config}/waybar/scripts/hyprcontrol/panel.py"]]
-local todo         = [[python3 "$HOME/Projects/todo/todo.py"]]
+local todo = app .. 'todo/todo.py"'
 
 ---------------------
 ---- KEYBINDINGS ----
@@ -25,11 +26,10 @@ local closeWindowBind = hl.bind(mainMod .. " + C", hl.dsp.window.close())
 local memes = hl.bind(mainMod .. " + M", function()
     local window = hl.get_active_window()
     local target = window and window.stable_id or ""
-    hl.exec_cmd("HYPRCONTROL_MEME_TARGET=" .. target ..
-        [[ python3 -B "$HOME/Projects/MemePick/meme_picker.py"]])
+    hl.exec_cmd("HYPRCONTROL_MEME_TARGET=" .. target .. " " .. app .. 'MemePick/meme_picker.py"')
 end, { description = "Toggle meme picker" })
 local screenshotHistory = hl.bind(mainMod .. " + F8",
-    hl.dsp.exec_cmd([[python3 -B "$HOME/Projects/ScreenSave/screenshot_history.py"]]),
+    hl.dsp.exec_cmd(app .. 'ScreenSave/screenshot_history.py"'),
     { description = "Toggle screenshot history" })
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
@@ -47,7 +47,7 @@ local ocrKeys = {
     hl.bind("SHIFT" .. " + PRINT", hl.dsp.exec_cmd("hyprshot -s -m region -- " .. ocr)),
     hl.bind(mainMod .. " + O", hl.dsp.exec_cmd(ocr)),
 }
-hl.bind(mainMod .. " + CTRL + V", hl.dsp.exec_cmd([[python3 -B "$HOME/Projects/ClipSearch/clipboard_history.py" pick]]))
+hl.bind(mainMod .. " + CTRL + V", hl.dsp.exec_cmd(app .. 'ClipSearch/clipboard_history.py" pick'))
 
 -- Switch panel tabs while it is open; otherwise move window focus.
 local function panelTab(action, direction)

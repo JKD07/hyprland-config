@@ -1,0 +1,226 @@
+diff --git a/src/controlCenter/widgets/notifications/notifications.vala b/src/controlCenter/widgets/notifications/notifications.vala
+index 5057495..7336dc5 100644
+--- a/src/controlCenter/widgets/notifications/notifications.vala
++++ b/src/controlCenter/widgets/notifications/notifications.vala
+@@ -104,6 +104,37 @@ namespace SwayNotificationCenter.Widgets {
+             stack.set_vhomogeneous (this.vertical_expand);
+         }
+ 
++        internal unowned Notification ?find_notification (uint32 id) {
++            unowned NotificationGroup ?group = noti_groups_id.get (id);
++            return group == null ? null : group.find_notification (id);
++        }
++
++        internal HistoryRow[] get_history () {
++            var notifications = new Gee.ArrayList<Notification> ();
++            foreach (uint32 id in noti_groups_id.keys) {
++                unowned Notification ?notification = find_notification (id);
++                if (notification != null) {
++                    notifications.add (notification);
++                }
++            }
++            notifications.sort ((a, b) => {
++                int64 a_time = a.param.arrival_time;
++                int64 b_time = b.param.arrival_time;
++                if (a_time != b_time) {
++                    return a_time > b_time ? -1 : 1;
++                }
++                uint32 a_id = a.param.applied_id;
++                uint32 b_id = b.param.applied_id;
++                return a_id == b_id ? 0 : (a_id > b_id ? -1 : 1);
++            });
++
++            var rows = new HistoryRow[notifications.size];
++            for (int i = 0; i < notifications.size; i++) {
++                rows[i] = notifications[i].get_history_row ();
++            }
++            return rows;
++        }
++
+         public inline bool is_empty () {
+             return n_notifications == 0;
+         }
+diff --git a/src/notiModel/notiModel.vala b/src/notiModel/notiModel.vala
+index 2310409..6b8c1cd 100644
+--- a/src/notiModel/notiModel.vala
++++ b/src/notiModel/notiModel.vala
+@@ -80,6 +80,7 @@ namespace SwayNotificationCenter {
+         public HashTable<string, Variant> hints { get; private set; }
+         public int expire_timeout { get; private set; }
+         public int64 time { get; private set; } // Epoch in seconds
++        internal int64 arrival_time { get; private set; }
+ 
+         // Hints: https://specifications.freedesktop.org/notification-spec/latest/hints.html
+         /**
+@@ -186,6 +187,7 @@ namespace SwayNotificationCenter {
+             this.hints = hints;
+             this.expire_timeout = expire_timeout;
+             this.time = (int64) (get_real_time () * 0.000001);
++            this.arrival_time = get_monotonic_time ();
+ 
+             this.has_synch = false;
+ 
+diff --git a/src/notification/notification.vala b/src/notification/notification.vala
+index 3d2bfa3..dd156e9 100644
+--- a/src/notification/notification.vala
++++ b/src/notification/notification.vala
+@@ -265,7 +265,13 @@ namespace SwayNotificationCenter {
+             this.body.set_ellipsize (Pango.EllipsizeMode.END);
+ 
+             this.summary.set_wrap (false);
+-            this.summary.set_text (param.summary ?? param.app_name);
++            string title = param.summary ?? param.app_name;
++            if (param.app_name == "omp" && param.body == "Complete") {
++                string completion = title.has_prefix ("🔔 ") ? title.substring ("🔔 ".length) : title;
++                if (completion.strip ().has_prefix ("NOTIF:"))
++                    title = "✓ Done — " + completion.strip ().substring ("NOTIF:".length).strip ();
++            }
++            this.summary.set_text (title);
+             this.summary.set_ellipsize (Pango.EllipsizeMode.END);
+ 
+             close_button.set_transition_duration (this.transition_time);
+@@ -423,6 +429,52 @@ namespace SwayNotificationCenter {
+                 match.strip (), (c) => c.isdigit () || c.isspace ()).strip ();
+         }
+ 
++        internal HistoryRow get_history_row () {
++            HistoryAction[] actions = {};
++            unowned Action ?default_action = param.default_action;
++            if (default_action != null) {
++                actions += HistoryAction () {
++                    key = default_action.identifier,
++                    label = default_action.text,
++                };
++            }
++            foreach (unowned Action action in param.actions.data) {
++                if (action.identifier != "") {
++                    actions += HistoryAction () {
++                        key = action.identifier,
++                        label = action.text,
++                    };
++                }
++            }
++            return HistoryRow () {
++                id = param.applied_id,
++                app = param.app_name,
++                summary = param.summary,
++                body = body.get_text (),
++                time = param.time,
++                revision = param.arrival_time,
++                actions = actions,
++            };
++        }
++
++        internal bool invoke_history_action (string key) {
++            if (key == "") {
++                return false;
++            }
++            unowned Action ?default_action = param.default_action;
++            if (default_action != null && default_action.identifier == key) {
++                action_clicked (default_action);
++                return true;
++            }
++            foreach (unowned Action action in param.actions.data) {
++                if (action.identifier == key) {
++                    action_clicked (action);
++                    return true;
++                }
++            }
++            return false;
++        }
++
+         public void click_default_action () {
+             action_clicked (param.default_action);
+         }
+@@ -465,7 +517,8 @@ namespace SwayNotificationCenter {
+                 && action.identifier != "") {
+                 // Try getting a XDG Activation token so that the application
+                 // can request compositor focus
+-                string ?token = app.xdg_activation.get_token (this);
++                // A history action can target a notification in a hidden window.
++                string ?token = get_mapped () ? app.xdg_activation.get_token (this) : null;
+                 if (token != null) {
+                     noti_daemon.ActivationToken (param.applied_id, token);
+                 }
+diff --git a/src/notificationGroup/notificationGroup.vala b/src/notificationGroup/notificationGroup.vala
+index b0f7efa..b46abca 100644
+--- a/src/notificationGroup/notificationGroup.vala
++++ b/src/notificationGroup/notificationGroup.vala
+@@ -293,7 +293,7 @@ namespace SwayNotificationCenter {
+             }
+         }
+ 
+-        private unowned Notification ?find_notification (uint32 id) {
++        internal unowned Notification ?find_notification (uint32 id) {
+             unowned Notification ?notification = notification_ids.get (id);
+             if (notification == null || notification.param.applied_id != id) {
+                 return null;
+diff --git a/src/swayncDaemon/swayncDaemon.vala b/src/swayncDaemon/swayncDaemon.vala
+index db49770..2d1dc37 100644
+--- a/src/swayncDaemon/swayncDaemon.vala
++++ b/src/swayncDaemon/swayncDaemon.vala
+@@ -6,6 +6,26 @@ namespace SwayNotificationCenter {
+         public bool inhibited;
+     }
+ 
++    public struct HistoryAction {
++        public string key;
++        public string label;
++    }
++
++    public struct HistoryRow {
++        public uint32 id;
++        public string app;
++        public string summary;
++        public string body;
++        public int64 time;
++        public int64 revision;
++        public HistoryAction[] actions;
++    }
++
++    public struct History {
++        public bool dnd;
++        public HistoryRow[] rows;
++    }
++
+     [DBus (name = "org.erikreider.swaync.cc")]
+     public class SwayncDaemon : Object {
+         private GenericSet<string> inhibitors = new GenericSet<string> (str_hash, str_equal);
+@@ -41,9 +61,35 @@ namespace SwayNotificationCenter {
+             };
+         }
+ 
++        public History get_history () throws DBusError, IOError {
++            return History () {
++                dnd = noti_daemon.dnd,
++                rows = notifications_widget.get_history (),
++            };
++        }
++
++        private Notification require_history_row (uint32 id, int64 revision) throws DBusError {
++            Notification ?notification = notifications_widget.find_notification (id);
++            if (notification == null || notification.param.arrival_time != revision) {
++                throw new DBusError.INVALID_ARGS ("Notification changed or was dismissed");
++            }
++            return notification;
++        }
++
++        public void dismiss_history (uint32 id, int64 revision) throws DBusError, IOError {
++            noti_daemon.request_dismiss_notification (
++                require_history_row (id, revision).param, ClosedReasons.DISMISSED);
++        }
++
++        public void invoke_history_action (uint32 id, int64 revision, string key) throws DBusError, IOError {
++            if (!require_history_row (id, revision).invoke_history_action (key)) {
++                throw new DBusError.INVALID_ARGS ("Unknown notification action");
++            }
++        }
++
+         /**
+-         * Called when Dot Not Disturb state changes, notification gets
+-         * added/removed, and when Control Center opens
++         * Called when Do Not Disturb changes, notifications are added,
++         * replaced, or removed, and when Control Center opens.
+          */
+         public signal void subscribe_v2 (uint count, bool dnd, bool cc_open, bool inhibited);
+ 

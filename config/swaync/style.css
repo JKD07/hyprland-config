@@ -1,0 +1,123 @@
+@import url("/etc/xdg/swaync/style.css");
+
+:root {
+  --cc-bg: #1c1c1c;
+  --noti-bg: 37, 37, 37;
+  --noti-bg-alpha: 1;
+  --noti-bg-darker: #1c1c1c;
+  --noti-bg-hover: #303030;
+  --noti-bg-focus: #343131;
+  --noti-border-color: #363333;
+  --noti-close-bg: #303030;
+  --noti-close-bg-hover: #454242;
+  --text-color: #d5d0ce;
+  --text-color-disabled: #9b9391;
+  --notification-icon-size: 32px;
+  --notification-group-icon-size: 16px;
+  --notification-shadow: none;
+  --border-radius: 9px;
+  --font-size-body: 12px;
+  --font-size-summary: 13px;
+}
+
+.control-center,
+.floating-notifications {
+  font-family: "Adwaita Sans", sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.control-center {
+  background: var(--cc-bg);
+  border: none;
+  padding: 10px;
+}
+.widget-title, .widget-dnd {
+  margin: 4px 3px;
+  padding: 0 4px;
+}
+.widget-dnd > switch:checked { background: #d3200a; }
+.widget-title > label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.widget-title > button {
+  background: var(--noti-bg-hover);
+  color: var(--text-color);
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+  font-size: 12px;
+  min-height: 24px;
+  padding: 3px 7px;
+}
+.widget-title > button:hover { background: var(--noti-close-bg-hover); }
+.widget-title > button:disabled { color: var(--text-color-disabled); }
+.widget-dnd label { font-size: 12px; }
+.floating-notifications .close-button,
+.control-center .close-button,
+.notification-row .notification-background .notification .notification-action > button,
+.notification-row .notification-background .notification .notification-default-action .notification-content .inline-reply .inline-reply-entry,
+.notification-row .notification-background .notification .notification-default-action .notification-content .inline-reply .inline-reply-button {
+  border-radius: 4px;
+}
+.control-center .control-center-list-placeholder {
+  color: var(--text-color-disabled);
+  opacity: 1;
+}
+.control-center .notification-row .notification-background .notification {
+  border: none;
+}
+.notification-group .notification-group-headers { margin: 0 10px; }
+.notification-group .notification-group-headers .notification-group-header,
+.notification-group .notification-group-headers .notification-group-icon,
+.notification-row .notification-background .notification .notification-default-action .notification-content .text-box .time {
+  color: var(--text-color-disabled);
+  font-size: 11px;
+  font-weight: normal;
+}
+.notification-row .notification-background { padding: 4px 3px; }
+.notification-row .notification-background .notification .notification-default-action .notification-content .text-box .summary {
+  font-weight: 600;
+}
+.notification-row .notification-background .notification .notification-default-action .notification-content {
+  margin: 2px 4px;
+  padding: 0;
+}
+
+.floating-notifications {
+  --notification-icon-size: 24px;
+  --font-size-summary: 14px;
+  --text-color: #ede9e7;
+  --noti-close-bg: #343434;
+  --noti-close-bg-hover: #484848;
+}
+.floating-notifications .close-button {
+  margin-top: 5px;
+  margin-right: 5px;
+}
+.floating-notifications .close-button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.floating-notifications .notification-row .notification-background .notification {
+  background: #222222;
+  border: none;
+}
+.floating-notifications .notification-row .notification-background .notification.critical {
+  background: #322525;
+  box-shadow: inset 3px 0 #f3978b;
+}
+.floating-notifications .notification-row .notification-background .notification .notification-default-action .notification-content {
+  margin: 1px 28px 1px 4px;
+}
+
+/* Keep the full message and actions in notification history. */
+.floating-notifications .notification-row .notification-background .notification:not(.critical) .notification-default-action .notification-content .text-box .body,
+.floating-notifications .notification-row .notification-background .notification .notification-default-action .notification-content .text-box .time,
+.floating-notifications .notification-row .notification-background .notification .notification-default-action .notification-content .body-image {
+  font-size: 0;
+  margin: 0;
+  opacity: 0;
+  -gtk-icon-size: 0;
+}

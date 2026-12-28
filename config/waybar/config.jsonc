@@ -1,0 +1,68 @@
+{
+    "layer": "top",
+    "margin-top": 0,
+    "modules-left": [
+        "hyprland/workspaces"
+    ],
+    "modules-center": [
+        "hyprland/window",
+        "clock"
+    ],
+    "modules-right": [
+        "network",
+        "pulseaudio",
+        "battery",
+        "custom/control"
+    ],
+    "custom/control": {
+        "exec": "python3 -B \"${XDG_CONFIG_HOME:-$HOME/.config}/waybar/scripts/hyprcontrol/completion_state.py\"",
+        "return-type": "json",
+        "exec-on-event": false,
+        "restart-interval": 5,
+        "on-click": "python3 -B \"${XDG_CONFIG_HOME:-$HOME/.config}/waybar/scripts/hyprcontrol/panel.py\""
+    },
+    "hyprland/window": {
+        "max-length": 50
+    },
+    "battery": {
+        "format": "{capacity}",
+        "tooltip-format": "Battery: {capacity}%",
+        "states": {
+            "warning": 9,
+            "critical": 4
+        },
+        "events": {
+            "on-discharging-warning": "notify-send -a 'Battery' 'Battery below 10%' 'Plug in soon.'",
+            "on-discharging-critical": "notify-send -a 'Battery' -u critical 'Battery below 5%' 'Plug in now.'"
+        }
+    },
+    "clock": {
+        "tooltip": false,
+        "format-alt": "{:%a, %d. %b  %H:%M}"
+    },
+    "pulseaudio": {
+        "format": "\uf028",
+        "format-bluetooth": "\uf294",
+        "format-muted": "\uf026",
+        "format-bluetooth-muted": "\uf026",
+        "scroll-step": 1,
+        "on-click": "python3 -B \"${XDG_CONFIG_HOME:-$HOME/.config}/waybar/scripts/hyprcontrol/panel.py\" --audio",
+        "on-click-right": "pavucontrol"
+    },
+    "network": {
+        "format": "{ipaddr}",
+        "format-wifi": "{ipaddr}",
+        "format-disconnected": "\uf127",
+        "tooltip-format": "{ifname}",
+        "tooltip-format-wifi": "{essid} ({signalStrength}%)",
+        "tooltip-format-ethernet": "{ifname}",
+        "tooltip-format-disconnected": "Disconnected",
+        "max-length": 50
+    },
+    "hyprland/workspaces": {
+        "format": "{name}",
+        "persistent-workspaces": {
+            "*": 5
+        }
+    }
+}

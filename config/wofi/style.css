@@ -1,0 +1,101 @@
+@define-color launcher_bg #191919;
+@define-color launcher_text #f7f7f7;
+@define-color launcher_group #282828;
+@define-color launcher_selected #3b3b3b;
+@define-color launcher_muted #b8b8b8;
+@define-color launcher_focus #dbdbdb;
+
+#window {
+    background: rgba(25, 25, 25, 0.96);
+    color: @launcher_text;
+    border: none;
+    border-radius: 20px;
+    font-family: "Adwaita Sans", sans-serif;
+    font-size: 13px;
+}
+
+#scroll {
+    margin: 0 14px 14px;
+}
+
+#input {
+    min-height: 22px;
+    margin: 14px 14px 10px;
+    padding: 7px 12px;
+    background: @launcher_group;
+    color: @launcher_text;
+    caret-color: @launcher_text;
+    border: none;
+    border-radius: 14px;
+    box-shadow: none;
+}
+
+#input:focus {
+    box-shadow: inset 0 0 0 2px @launcher_focus;
+}
+
+#input selection {
+    background: @launcher_focus;
+    color: @launcher_bg;
+}
+
+#input placeholder {
+    color: @launcher_muted;
+}
+
+#input image {
+    color: #cdcdcd;
+    margin-right: 8px;
+    background: -gtk-icontheme("workstation-close-symbolic") center / 16px 16px no-repeat;
+    /* GtkEntry draws its own glyph; replace the drawing without changing the icon hit target. */
+    -gtk-icon-transform: scale(0.001);
+}
+
+#input image:disabled {
+    background-image: -gtk-icontheme("workstation-search-symbolic");
+}
+
+#entry {
+    background: @launcher_group;
+    margin-bottom: 3px;
+    padding: 10px 18px;
+    min-height: 20px;
+    border-radius: 12px;
+}
+
+/* Keep icons aligned when GTK adds an action disclosure arrow. */
+#entry expander {
+    margin-left: -16px;
+}
+
+#entry expander > title > arrow {
+    color: #cdcdcd;
+    -gtk-icon-source: -gtk-icontheme("workstation-chevron-right-symbolic");
+}
+
+#entry expander > title > arrow:dir(rtl) {
+    -gtk-icon-transform: scaleX(-1);
+}
+
+#entry expander > title > arrow:checked {
+    -gtk-icon-source: -gtk-icontheme("workstation-chevron-down-symbolic");
+    -gtk-icon-transform: none;
+}
+
+#entry:hover {
+    background: @launcher_selected;
+}
+
+#entry:selected {
+    background: @launcher_selected;
+    box-shadow: inset 0 0 0 1px #777777;
+    outline: none;
+}
+
+#text {
+    color: @launcher_text;
+}
+
+#img {
+    margin-right: 10px;
+}

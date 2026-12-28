@@ -1,0 +1,28 @@
+{
+  "$schema": "/etc/xdg/swaync/configSchema.json",
+  "positionX": "right",
+  "positionY": "top",
+  "control-center-width": 340,
+  "control-center-height": 420,
+  "fit-to-screen": false,
+  "control-center-margin-top": 8,
+  "control-center-margin-right": 8,
+  "notification-window-width": 340,
+  "notification-body-image-width": 180,
+  "notification-body-image-height": 90,
+  "timeout": 6,
+  "timeout-low": 3,
+  "timeout-critical": 0,
+  "notification-grouping": true,
+  "keyboard-shortcuts": true,
+  "hide-on-clear": true,
+  "hide-on-action": true,
+  "notification-visibility": {
+    "low-priority-history": {"urgency": "Low", "state": "muted"}
+  },
+  "widgets": ["title", "dnd", "notifications"],
+  "widget-config": {
+    "title": {"text": "Notifications", "clear-all-button": true, "button-text": "Clear"},
+    "dnd": {"text": "Do not disturb"}
+  }
+}

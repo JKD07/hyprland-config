@@ -1,0 +1,198 @@
+--- a/include/modules/hyprland/workspaces.hpp
++++ b/include/modules/hyprland/workspaces.hpp
+@@ -130,6 +130,10 @@
+   static std::vector<int> getVisibleWorkspaces();
+   void updateWorkspaceStates();
+   bool updateWindowsToCreate();
++
++  bool drawIndicator(const Cairo::RefPtr<Cairo::Context>& cr);
++  void stopIndicatorTick();
++  void resetIndicator();
+ 
+   void extendOrphans(int workspaceId, Json::Value const& clientsJson);
+   void registerOrphanWindow(WindowCreationPayload create_window_payload);
+@@ -204,6 +208,17 @@
+   std::mutex m_mutex;
+   const Bar& m_bar;
+   Gtk::Box m_box;
++  struct IndicatorSpan {
++    double left, right, top;
++    bool operator==(const IndicatorSpan&) const = default;
++  };
++  Gtk::Button* m_indicatorTarget = nullptr;
++  bool m_indicatorTargetChanged = false;
++  std::optional<IndicatorSpan> m_indicatorPainted;
++  IndicatorSpan m_indicatorFrom{}, m_indicatorTo{};
++  gint64 m_indicatorStart = 0;
++  guint m_indicatorTick = 0;
++  sigc::connection m_indicatorDraw, m_indicatorUnmap;
+   IPC& m_ipc;
+ };
+ 
+--- a/src/modules/hyprland/workspaces.cpp
++++ b/src/modules/hyprland/workspaces.cpp
+@@ -1,9 +1,11 @@
+ #include "modules/hyprland/workspaces.hpp"
+ 
++#include <gtkmm/settings.h>
+ #include <json/value.h>
+ #include <spdlog/spdlog.h>
+ 
+ #include <algorithm>
++#include <cmath>
+ #include <memory>
+ #include <sstream>
+ #include <string>
+@@ -26,6 +28,10 @@
+     m_box.get_style_context()->add_class(id);
+   }
+   m_box.get_style_context()->add_class(MODULE_CLASS);
++  m_box.get_style_context()->add_class("sliding-indicator");
++  m_indicatorDraw = m_box.signal_draw().connect(sigc::mem_fun(*this, &Workspaces::drawIndicator),
++                                                /* after */ true);
++  m_indicatorUnmap = m_box.signal_unmap().connect(sigc::mem_fun(*this, &Workspaces::resetIndicator));
+   event_box_.add(m_box);
+ 
+   setCurrentMonitorId();
+@@ -37,6 +43,9 @@
+   m_ipc.unregisterForIPC(this);
+   // wait for possible event handler to finish
+   std::lock_guard<std::mutex> lg(m_mutex);
++  m_indicatorDraw.disconnect();
++  m_indicatorUnmap.disconnect();
++  stopIndicatorTick();
+ }
+ 
+ void Workspaces::init() {
+@@ -137,6 +146,74 @@
+   if (anyWindowCreated) {
+     dp.emit();
+   }
++}
++
++void Workspaces::stopIndicatorTick() {
++  if (m_indicatorTick) {
++    m_box.remove_tick_callback(std::exchange(m_indicatorTick, 0));
++  }
++}
++
++void Workspaces::resetIndicator() {
++  stopIndicatorTick();
++  m_indicatorPainted.reset();
++}
++
++bool Workspaces::drawIndicator(const Cairo::RefPtr<Cairo::Context>& cr) {
++  int x, y;
++  Gdk::RGBA color;
++  if (!m_indicatorTarget || !m_indicatorTarget->get_mapped() ||
++      !m_indicatorTarget->translate_coordinates(m_box, 0, 0, x, y) ||
++      !m_box.get_style_context()->lookup_color("status_green", color)) {
++    resetIndicator();
++    return false;
++  }
++
++  // GTK's button allocation includes the CSS margins, not just its border box.
++  const auto margin = m_indicatorTarget->get_style_context()->get_margin();
++  const IndicatorSpan goal{double(x + margin.get_left()),
++                           double(x + m_indicatorTarget->get_allocated_width() - margin.get_right()),
++                           double(y + margin.get_top())};
++  if (goal.left >= goal.right) {
++    resetIndicator();
++    return false;
++  }
++
++  const bool moving = std::exchange(m_indicatorTargetChanged, false) || m_indicatorTick;
++  if (!moving || !m_indicatorPainted || *m_indicatorPainted == goal ||
++      !m_box.get_settings()->property_gtk_enable_animations()) {
++    stopIndicatorTick();
++    m_indicatorPainted = m_indicatorTo = goal;
++  } else {
++    const auto now = m_box.get_frame_clock()->get_frame_time();
++    if (goal != m_indicatorTo) {
++      m_indicatorFrom = *m_indicatorPainted;
++      m_indicatorTo = goal;
++      m_indicatorStart = now;
++      if (!m_indicatorTick) {
++        m_indicatorTick = m_box.add_tick_callback([this](const Glib::RefPtr<Gdk::FrameClock>&) {
++          m_box.queue_draw();
++          return true;
++        });
++      }
++    }
++
++    constexpr double durationUs = 180'000;
++    const auto t = std::min((now - m_indicatorStart) / durationUs, 1.0);
++    const auto eased = t * t * (3 - 2 * t);
++    m_indicatorPainted = IndicatorSpan{std::lerp(m_indicatorFrom.left, goal.left, eased),
++                                       std::lerp(m_indicatorFrom.right, goal.right, eased),
++                                       std::lerp(m_indicatorFrom.top, goal.top, eased)};
++    if (t == 1) {
++      stopIndicatorTick();
++    }
++  }
++
++  const auto& span = *m_indicatorPainted;
++  cr->set_source_rgba(color.get_red(), color.get_green(), color.get_blue(), color.get_alpha());
++  cr->rectangle(span.left, std::round(span.top), span.right - span.left, 1);
++  cr->fill();
++  return false;
+ }
+ 
+ void Workspaces::extendOrphans(int workspaceId, Json::Value const& clientsJson) {
+@@ -462,7 +539,6 @@
+       break;
+     }
+   }
+-  sortWorkspaces();
+ }
+ 
+ void Workspaces::onMonitorFocused(std::string const& payload) {
+@@ -871,6 +947,9 @@
+     return;
+   }
+ 
++  if (m_indicatorTarget == &(*workspace)->button()) {
++    m_indicatorTarget = nullptr;
++  }
+   m_box.remove(workspace->get()->button());
+   m_workspaces.erase(workspace);
+ }
+@@ -1068,13 +1147,16 @@
+   std::string currentWorkspaceName =
+       currentWorkspace.isMember("name") ? currentWorkspace["name"].asString() : "";
+ 
++  Gtk::Button* indicatorTarget = nullptr;
++  int indicatorPriority = 0;
+   for (auto& workspace : m_workspaces) {
++    const bool isActiveById = workspace->id() == m_activeWorkspaceId;
+     bool isActiveByName =
+         !currentWorkspaceName.empty() && workspace->name() == currentWorkspaceName;
+ 
+-    workspace->setActive(
+-        workspace->id() == m_activeWorkspaceId || isActiveByName ||
+-        (workspace->isSpecial() && workspace->name() == m_activeSpecialWorkspaceName));
++    const bool isActiveSpecial =
++        workspace->isSpecial() && workspace->name() == m_activeSpecialWorkspaceName;
++    workspace->setActive(isActiveById || isActiveByName || isActiveSpecial);
+     if (workspace->isActive() && workspace->isUrgent()) {
+       workspace->setUrgent(false);
+     }
+@@ -1093,6 +1175,18 @@
+       workspace->setOutput((*updatedWorkspace)["monitor"].asString());
+     }
+     workspace->update(workspaceIcon);
++
++    // Both a regular and a special workspace can have the active class.
++    const int priority = isActiveById ? 3 : isActiveByName ? 2 : isActiveSpecial ? 1 : 0;
++    if (priority > indicatorPriority && workspace->button().get_visible()) {
++      indicatorTarget = &workspace->button();
++      indicatorPriority = priority;
++    }
++  }
++  if (indicatorTarget != m_indicatorTarget) {
++    m_indicatorTarget = indicatorTarget;
++    m_indicatorTargetChanged = true;
++    m_box.queue_draw();
+   }
+ }
+ 

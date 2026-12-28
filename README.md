@@ -1,23 +1,42 @@
-# Hyprland config
+# Hyprland desktop backup
 
-This is a manual backup of the Hyprland Lua config, lock-screen styling, wallpaper settings, and workspace helper. Cloning it doesn't install apps or copy personal files, credentials, or wallpaper images. Local changes to the live config aren't backed up automatically.
+Hyprland Lua settings, Kitty/Wofi/Waybar/SwayNC configs, and source for HyprCtrl, MemePick, ClipSearch, CopyShot, ScreenSave, and the desktop Todo app. No installed programs, live clipboard history, memes, screenshots, notification history, Todo data, account credentials, or personal wallpaper and sounds. Cloning doesn't install anything or continuously back up changes.
 
-## Use on another machine
+## Set up on another machine
 
-1. Install Hyprland with [Lua config support](https://wiki.hypr.land/Configuring/Start/). Clone this repo after accepting the GitHub invitation, or use **Code → Download ZIP** and extract it.
-2. From the downloaded directory, run the commands below. If you already have a Hyprland config, back it up and move it aside first; `mkdir` deliberately refuses to overwrite an existing directory.
+1. Install Hyprland with [Lua config support](https://wiki.hypr.land/Configuring/Start/), plus the apps you want. Accept the GitHub invitation, then clone or use **Code → Download ZIP** and extract it.
+2. From the downloaded directory, run the commands below. Back up or move any existing destination first. The commands refuse to copy anything if any destination already exists, including symlinks.
 
    ```sh
-   config_home=${XDG_CONFIG_HOME:-$HOME/.config}
-   mkdir -p "$config_home" && mkdir "$config_home/hypr" &&
-     cp -R hyprland.lua hyprlock.conf hyprpaper.conf modules scripts "$config_home/hypr/"
+   (
+     set -e
+     config_home=${XDG_CONFIG_HOME:-$HOME/.config}
+     for app in hypr kitty wofi waybar swaync; do
+       if [ -e "$config_home/$app" ] || [ -L "$config_home/$app" ]; then
+         printf 'Move your existing config aside first: %s\n' "$config_home/$app" >&2
+         exit 1
+       fi
+     done
+     mkdir -p "$config_home"
+     mkdir "$config_home/hypr"
+     cp -R hyprland.lua hyprlock.conf hyprpaper.conf modules scripts apps "$config_home/hypr/"
+     cp -R config/kitty config/wofi config/waybar config/swaync "$config_home/"
+   )
    ```
 
-3. Before logging in, check `modules/input.lua` (Swedish keyboard by default), `modules/binds.lua` (Alt is the main modifier), and `modules/monitors.lua` (auto-detects displays). Set your terminal in `modules/binds.lua`; Alt+Q opens it. Start a new Hyprland session to use the config.
+3. Check `modules/input.lua` (Swedish keyboard), `modules/binds.lua` (Alt is the main modifier), and `modules/monitors.lua` (auto-detects displays). Start a new Hyprland session. Alt+Q opens Kitty, Alt+Space opens Wofi, and Alt+R starts or reloads Waybar.
 
-## Optional dependencies
+## Dependencies and optional features
 
-- Default app shortcuts: Kitty, Dolphin, Wofi, Hyprlock, Hyprshot, `wpctl`, `brightnessctl`, and `playerctl`. Use your own commands or install only what you want. JetBrains Mono and Adwaita Sans are optional fonts.
-- Waybar/HyprControl, CopyShot, ClipSearch, MemePick, ScreenSave, the todo app, and Voxtype shortcuts refer to separately installed tools or local scripts. Those are not included. Edit or remove their bindings if you don't use them.
-- Hyprlock uses a solid background. For a desktop wallpaper, configure and run Hyprpaper separately: uncomment the block in `hyprpaper.conf` and point it at an image you own. Leave the monitor field empty for a fallback wallpaper.
-- Autostart is **off by default**. Before enabling it in `hyprland.lua`, remove commands you don't want from `modules/autostart.lua`. The Python workspace helper moves workspaces when docking and starts apps listed in `STARTUP_APPS` in `scripts/workspaces.py`; review that list and `PREFERRED_EXTERNAL` first. The default list refers to Zen, Kitty, ChatGPT, Obsidian via Flatpak, and Virt Manager; it doesn't install them.
+| Feature | What to install or set up |
+| --- | --- |
+| Terminal and launcher | Kitty, Wofi; GeistMono Nerd Font Mono for the original terminal font. |
+| Waybar and notifications | Waybar, `jq`, SwayNotificationCenter (`swaync`), `notify-send`, Font Awesome, Adwaita Sans. The launcher uses system Waybar unless `WAYBAR_BIN` is set. The optional workspace-marker patch and notification-history bridge build scripts are included as source; they aren't run by setup. |
+| HyprCtrl (Alt+I / Alt+F9) | Python 3, PyGObject, pycairo, GTK 3, GTK Layer Shell and NetworkManager introspection, BlueZ, `pactl`, `wpctl`, `brightnessctl`, `playerctl`. Copy `fonts/phosphor/Phosphor.ttf` into `~/.local/share/fonts/` for the icons. Some history actions require the optional SwayNC bridge. |
+| MemePick (Alt+M) and ScreenSave (Alt+F8) | Python 3, PyGObject, GTK 3, GTK Layer Shell, GdkPixbuf, and `wl-clipboard`. Put your own memes in `~/Documents/memes`. ScreenSave reads captures in your XDG Pictures directory; no images are bundled. |
+| ClipSearch (Alt+Ctrl+V) | Same GTK stack and `wl-clipboard`. Explicitly uncomment its `watch` command in `modules/autostart.lua` if you want to collect clipboard text in memory for the session. Don't enable it if you don't want copied sensitive text recorded. |
+| CopyShot (Alt+O / Print) | Same GTK stack, plus Tesseract (English and Swedish data), ImageMagick, `grim`, `slurp`, and Hyprshot for Print bindings. |
+| Todo (Alt+T) | Python 3 and PySide6. Local use does not require an account. Configure your own Firebase endpoint and credentials separately if you want sync; no cloud settings or keys are bundled. |
+| Other shortcuts | Dolphin, Hyprlock, Hyprpaper, and Voxtype are separate installs. Hyprlock uses a solid background. To use your own wallpaper, edit `hyprpaper.conf` and run Hyprpaper. |
+
+Autostart is **off by default**. Uncomment `require("modules.autostart")` in `hyprland.lua` to start Waybar and SwayNC at login. Clipboard watching and the workspace helper remain separate opt-ins. The workspace helper moves workspaces when docking and starts apps listed in `STARTUP_APPS` (Zen, Kitty, ChatGPT, Obsidian via Flatpak, and Virt Manager); review that list and `PREFERRED_EXTERNAL` before enabling it. The shared Waybar config omits the location-specific prayer widget and machine-specific display settings.
